@@ -323,6 +323,11 @@ button[kind="primaryFormSubmit"]:disabled p {
   height: 1.25rem;
 }
 
+.mb-brand-mark svg path {
+  fill: none;
+  stroke: var(--mb-logo-stroke, #C4B5FD);
+}
+
 .mb-brand-ai {
   color: var(--mb-accent-soft);
   font-weight: 500;

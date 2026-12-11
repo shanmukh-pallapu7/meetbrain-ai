@@ -53,7 +53,9 @@ def _current_account() -> dict | None:
     token = st.session_state.get("meetbrain_access_token")
     if not token:
         return None
-    user = get_auth_service(settings.db_backend, settings.db_path).get_session_user(token)
+    user = get_auth_service(settings.db_backend, settings.db_path).get_session_user(
+        token
+    )
     if user is None:
         st.session_state.pop("meetbrain_access_token", None)
         st.session_state.pop("meetbrain_user", None)
@@ -89,7 +91,9 @@ def _start_demo() -> None:
     except UsageLimitExceeded as exc:
         st.error(str(exc))
         return
-    result = get_auth_service(settings.db_backend, settings.db_path).create_demo_session()
+    result = get_auth_service(
+        settings.db_backend, settings.db_path
+    ).create_demo_session()
     seed_demo_meeting(result["user"]["organization_id"], storage)
     _save_authentication(result)
     st.rerun()
@@ -235,6 +239,7 @@ def _build_workspace_pages(account: dict, storage, llm) -> dict:
 def run_app() -> None:
     st.set_page_config(
         page_title="MeetBrain AI",
+        page_icon="assets/favicon.png",
         layout="wide",
         initial_sidebar_state="auto",
     )
@@ -247,7 +252,9 @@ def run_app() -> None:
         launch_token = st.query_params.get("launch_token")
         if launch_token:
             del st.query_params["launch_token"]
-            result = get_auth_service(settings.db_backend, settings.db_path).consume_launch_token(launch_token)
+            result = get_auth_service(
+                settings.db_backend, settings.db_path
+            ).consume_launch_token(launch_token)
             if result:
                 _save_authentication(result)
                 st.rerun()
@@ -283,6 +290,8 @@ def run_app() -> None:
         },
         position="hidden",
     )
-    workspace.render_workspace_sidebar(account, pages, storage, _logout, navigation.url_path)
+    workspace.render_workspace_sidebar(
+        account, pages, storage, _logout, navigation.url_path
+    )
     workspace.render_workspace_topbar(account, theme, _toggle_theme)
     navigation.run()

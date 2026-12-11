@@ -125,6 +125,7 @@ button[kind="primaryFormSubmit"]:hover {
 }
 
 .mb-brand-mark {
+  --mb-logo-stroke: #6D28D9;
   background: var(--mb-surface);
 }
 
