@@ -279,6 +279,7 @@ class LLMService:
         decisions = (
             "\n".join(
                 f"- {decision.decision_description}"
+                + (f" (Conditions: {'; '.join(decision.conditions)})" if decision.conditions else "")
                 for decision in report.key_decisions
             )
             or "- No key decisions identified"
@@ -480,8 +481,25 @@ class LLMService:
         for sentence in sentences:
             evidence = sentence
             lower = sentence.lower()
-            if any(
-                word in lower for word in ("decided", "agreed", "approved", "will use")
+            # Conservative sentence-level extraction: uncertainty, questions and
+            # negation are not evidence of a commitment. Keep the original text
+            # in the summary even when it is unsafe to classify automatically.
+            normalized = lower.replace("’", "'")
+            # Unknown metadata must not cancel an otherwise explicit task.
+            classification_text = re.sub(
+                r"\b(?:owner|deadline)\s*:\s*(?:unassigned|not specified|none|unknown|tbd)\b|"
+                r"\bno owner(?: or deadline)? (?:was |is )?assigned\b|"
+                r"\bno deadline (?:was |is )?(?:assigned|specified|set)\b",
+                "", normalized,
+            )
+            uncertain = bool(re.search(
+                r"\b(?:not|no|never|without|unapproved|unassigned|pending|propos\w*|"
+                r"suggest\w*|might|could|would|maybe|perhaps|if|unless|await\w*|"
+                r"reject\w*|declin\w*|cancel\w*|defer\w*)\b|n['’]t\b|\?",
+                classification_text,
+            ))
+            if not uncertain and re.search(
+                r"\b(?:decided|agreed|approved)\b", normalized
             ):
                 decisions.append(
                     Decision(
@@ -491,21 +509,39 @@ class LLMService:
                         supporting_evidence=evidence,
                     )
                 )
-            if any(
-                word in lower
-                for word in ("action", "todo", "task", "follow up", "deadline", "owner")
-            ):
+            # Metadata mentions alone ("owner", "deadline") are not tasks.
+            commitment = re.search(
+                r"(?i:\b(?:action(?: item)?|todo|task)\s*[:–-])|"
+                r"(?i:\b(?:please )?follow up\b)|"
+                r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)? will "
+                r"(?:send|share|review|prepare|update|create|deliver|complete|schedule)\b",
+                sentence,
+            )
+            if not uncertain and commitment:
                 owner = None
                 deadline = None
                 owner_match = re.search(
-                    r"\b(?:owner|assigned to|responsible)\s*[:\-]\s*([A-Z][A-Za-z ]{1,30})",
+                    r"\b(?:owner|assigned to|responsible)\s*[:\-]\s*"
+                    r"([A-Z][a-z]+(?: [A-Z][a-z]+)?)(?=\s*(?:[;,.]|$))",
+                    sentence,
+                )
+                named_commitment = re.search(
+                    r"\b([A-Z][a-z]+(?: [A-Z][a-z]+)?) will "
+                    r"(?:send|share|review|prepare|update|create|deliver|complete|schedule)\b",
                     sentence,
                 )
                 deadline_match = re.search(
-                    r"\b(?:by|before|due)\s+([A-Z][A-Za-z0-9, /-]{2,30})", sentence
+                    r"\b(?:by|before|due)\s+"
+                    r"(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|"
+                    r"tomorrow|today|\d{4}-\d{2}-\d{2})\b",
+                    sentence, re.IGNORECASE,
                 )
-                if owner_match:
-                    owner = owner_match.group(1).strip()
+                if owner_match or named_commitment:
+                    candidate = (owner_match or named_commitment).group(1).strip()
+                    if candidate.casefold() not in {
+                        "unknown", "tbd", "unassigned", "none", "team", "someone", "we", "i"
+                    }:
+                        owner = candidate
                 if deadline_match:
                     deadline = deadline_match.group(1).strip()
                 action_items.append(

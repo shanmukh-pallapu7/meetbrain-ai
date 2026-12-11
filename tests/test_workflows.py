@@ -287,3 +287,16 @@ def test_unsupported_database_backend_fails_explicitly(monkeypatch):
 
     with pytest.raises(ValueError, match="Only SQLite is currently implemented"):
         create_storage()
+
+
+def test_draft_and_report_export_preserve_explicit_conditions(workflow_context):
+    from app.ui.components import report_markdown
+
+    storage, llm = workflow_context
+    meeting = seed_demo_meeting("conditional-demo", storage)
+    decision = meeting.report.key_decisions[0]
+    decision.decision_description = "Release the synthetic build."
+    decision.conditions = ["Only after staging approval."]
+    draft = asyncio.run(llm.follow_up(meeting.title, meeting.report, None, "professional"))
+    assert decision.conditions[0] in draft["body"]
+    assert decision.conditions[0] in report_markdown(meeting)

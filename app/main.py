@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import router
@@ -16,4 +18,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # The default response includes rejected input, which can contain credentials.
+    details = [
+        {"loc": issue["loc"], "msg": issue["msg"], "type": issue["type"]}
+        for issue in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
+
+
 app.include_router(router)

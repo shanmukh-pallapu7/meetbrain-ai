@@ -228,7 +228,7 @@ async def create_meeting(
     except ValueError as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"Meeting analysis failed: {exc}",
+            detail="Meeting analysis failed report validation.",
         ) from exc
     return meeting_response(meeting)
 

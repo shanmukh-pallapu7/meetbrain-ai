@@ -250,7 +250,7 @@ class AuthService:
         }
 
     def get_session_user(self, token: str) -> dict | None:
-        token_hash = hashlib.sha256(token.encode("ascii", errors="ignore")).hexdigest()
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         now = utc_now().isoformat()
         with self._connect() as db:
             row = db.execute(
@@ -262,7 +262,7 @@ class AuthService:
         return self._user_payload(row) if row else None
 
     def revoke_session(self, token: str) -> None:
-        token_hash = hashlib.sha256(token.encode("ascii", errors="ignore")).hexdigest()
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         with self._connect() as db:
             db.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,))
 
@@ -290,9 +290,11 @@ class AuthService:
     def consume_launch_token(self, token: str) -> dict | None:
         if len(token) > 256:
             return None
-        token_hash = hashlib.sha256(token.encode("ascii", errors="ignore")).hexdigest()
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         now = utc_now().isoformat()
         with self._connect() as db:
+            # Serialize redemption and session issuance in one transaction.
+            db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT user_id FROM auth_launch_tokens WHERE token_hash = ? AND expires_at > ?",
                 (token_hash, now),

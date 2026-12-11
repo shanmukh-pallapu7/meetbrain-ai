@@ -331,3 +331,41 @@ def test_demo_sessions_are_limited_per_deployment(client, monkeypatch):
 
     assert response.status_code == 429
     assert "demo session limit" in response.json()["detail"].lower()
+
+
+def test_rejected_password_is_omitted_from_validation_errors(client):
+    response = client.post("/api/v1/auth/signup", json={
+        "email": "test@example.com", "name": "Synthetic", "password": "short",
+    })
+    assert response.status_code == 422
+    issue, = response.json()["detail"]
+    assert issue["loc"] == ["body", "password"]
+    assert set(issue) == {"loc", "msg", "type"}
+
+
+def test_expired_launch_link_is_rejected(client, monkeypatch):
+    from datetime import timedelta
+    from app.services import auth
+
+    session = client.post("/api/v1/auth/demo").json()
+    link = client.post("/api/v1/auth/launch", headers={
+        "Authorization": f"Bearer {session['access_token']}"
+    }).json()
+    after_expiry = auth.utc_now() + auth.LAUNCH_TOKEN_DURATION + timedelta(seconds=1)
+    monkeypatch.setattr(auth, "utc_now", lambda: after_expiry)
+    response = client.post("/api/v1/auth/launch/consume", json={"launch_token": link["launch_token"]})
+    assert response.status_code == 401
+    assert link["launch_token"] not in response.text
+
+
+def test_analysis_validation_error_omits_private_input(client, monkeypatch):
+    from app.api import llm
+
+    async def invalid_report(transcript, meeting_id):
+        raise ValueError(transcript)
+
+    monkeypatch.setattr(llm, "extract_report", invalid_report)
+    marker = "Synthetic private validation marker"
+    response = client.post("/api/v1/meetings", json={"title": "Sample", "transcript": marker})
+    assert response.status_code == 502
+    assert marker not in response.text

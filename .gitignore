@@ -48,3 +48,12 @@ node_modules/
 *.pfx
 secrets/
 .secrets/
+
+# Local synthetic browser review artifacts.
+visual-review/
+*.log
+logs/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

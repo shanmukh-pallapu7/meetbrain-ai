@@ -5,9 +5,16 @@ action items, open questions, source-grounded answers, and follow-up drafts.
 The Streamlit app runs the workflows directly in one process. FastAPI remains an
 optional API adapter.
 
+[Open the public MeetBrain AI app](https://meetbrain-ai.streamlit.app/). Choose **Try the recruiter demo** for an isolated sample workspace. Use synthetic or non-confidential transcripts.
+
+A decision and its conditions can be hard to find weeks after a meeting. MeetBrain keeps the transcript, report, action status and source excerpts together so a reader can check what was actually agreed before following up.
+
 ## What is implemented
 
 - Streamlit meeting analysis with Pydantic-validated reports
+- Responsive public landing, sign-in/sign-up, and isolated recruiter-demo flows
+- Workspace overview, searchable meeting library, readable reports, action tracking,
+  evidence-linked historical Q&A, and reviewable follow-up drafts
 - Optional Groq/OpenAI-compatible LLM calls and a deterministic no-key fallback
 - SQLite account, meeting, action-item, trace, and usage storage
 - Account-scoped meeting access, historical retrieval, action items, and drafts
@@ -18,9 +25,31 @@ optional API adapter.
 - Separate recruiter demo workspaces with non-confidential sample meeting data
 - Follow-up draft generation; external email sending is not enabled
 
-The current implementation does **not** include LangGraph, transformer embeddings,
-ChromaDB, or semantic-vector search. The existing lexical RAG is retained; no model
-download or embedding initialization is required.
+## How a meeting becomes a searchable record
+
+```mermaid
+flowchart LR
+    UI[Streamlit workspace] --> Auth[Validate session]
+    API[Optional FastAPI adapter] --> Auth
+    Auth --> W[Organization-scoped workflows and quotas]
+    W --> Analyze[Analyze transcript]
+    Analyze --> AI[Optional Groq extraction or local rules]
+    AI --> Report[Validated report]
+    Report --> DB[(SQLite reports, actions and chunks)]
+    W --> Search[Retrieve authorized chunks]
+    DB --> Search
+    Search --> Answer[Answer and source excerpts]
+    DB --> Draft[Follow-up draft for review]
+```
+
+1. The authenticated session supplies the organization ID. Analysis checks transcript size and reserves an account analysis before extracting the report.
+2. On the configured Groq strict-output model, the service requests a JSON Schema generated from the Pydantic extraction models. The response must validate before the workflow stores the report. Unknown owners and deadlines are nullable. Decision conditions and supporting evidence travel with the record. Invalid JSON, schema failures and truncation have bounded retries. Exhausted retries surface an error.
+3. SQLite stores the meeting and transcript chunks together. Retrieval ranks up to five authorized chunks using a weighted combination of word-count cosine similarity and query-term overlap. The answer view exposes the actual meeting titles and excerpts. When no matching chunks exist, it abstains.
+4. With an empty provider key, analysis uses conservative rules, questions return matching source text, and follow-ups use a template. These paths are useful for a free demonstration. Their coverage and output differ from model inference. A report is an aid to reviewing the original words, and lexical overlap alone cannot establish that a passage answers a question.
+
+## Authentication and isolation
+
+Passwords use salted scrypt hashes. SQLite stores digests of bearer and launch tokens. One-time sign-in links expire after 60 seconds. Logout revokes the session and clears private UI state. Meetings, retrieval, status updates, deletions and drafts use the organization from the session. Each recruiter demo receives its own organization and seeded record.
 
 ## Local setup
 
@@ -50,8 +79,7 @@ uvicorn app.main:app --reload --port 8000
 
 The Next.js landing page remains in `web/` and is a separate application. Its existing
 account/login handoff uses the optional API; Streamlit consumes the one-time launch
-token directly from the shared account database. For this handoff, the API, Next.js
-app, and Streamlit app must use the same SQLite database. The Streamlit UI has its
+token directly from the shared account database. For this handoff, the API and Streamlit app must use the same SQLite database. The Streamlit UI has its
 own signup/login flows and does not rely on the Next.js app.
 
 For development and tests:
@@ -61,16 +89,16 @@ python -m pip install -e '.[dev,api]'
 pytest -q
 ```
 
+The release check on Python 3.11.16 passed **62 tests**, including strict-schema and retry fixtures, API authorization, limits, Streamlit flows, replay and expiry, and fallback regressions. The installed Starlette test client emitted one httpx deprecation warning. Tests use temporary SQLite databases and simulated provider responses. Live Groq verification was skipped because sufficient free account quota could not be confirmed.
+
 ## Configuration and usage controls
 
 Local settings are read from `.env` or environment variables. `.env.example` contains
-the supported setting names and defaults. The Streamlit app accepts the same
-`MEETBRAIN_*` settings from Streamlit secrets.
+the common setting names and defaults. Streamlit reads database, model and quota settings from its Secrets panel as well. Environment variables take precedence. Use `MEETBRAIN_DB_BACKEND=sqlite` and set `MEETBRAIN_DB_PATH` to the database file (default `data/meetbrain.db`). For the optional API keep `MEETBRAIN_REQUIRE_AUTH=true` in any shared deployment. The shared-token setting is for legacy trusted development clients.
 
-An LLM key is optional. To enable provider-backed analysis, Q&A, and drafts, set:
+An LLM key is optional. To enable provider-backed analysis, Q&A, and drafts, supply the key privately as `MEETBRAIN_LLM_API_KEY`. Example model settings:
 
 ```toml
-MEETBRAIN_LLM_API_KEY = "your-provider-key"
 MEETBRAIN_LLM_BASE_URL = "https://api.groq.com/openai/v1"
 MEETBRAIN_LLM_MODEL = "openai/gpt-oss-120b"
 MEETBRAIN_LLM_MAX_COMPLETION_TOKENS = 4096
@@ -104,6 +132,8 @@ is illustrative and contains no private user data.
 
 ## Streamlit Community Cloud
 
+[Community Cloud deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+
 The deployment entrypoint is `streamlit_app.py`; use Python 3.11. No Docker image,
 FastAPI server, Next.js service, vector database, or embedding model is required.
 
@@ -134,12 +164,6 @@ account hosting.
 
 Each registered account and each recruiter demo session receives a separate
 organization ID; every read, retrieval, update, and delete is scoped to that ID.
-This tenant isolation does not make ephemeral SQLite durable. For persistent
-multi-user operation, a free-tier managed PostgreSQL service such as Supabase is a
-possible future option, subject to its current quotas, inactivity policies, and
-terms. No database migration or external service integration is included. The current
-lexical RAG does not require a separate vector database; a future semantic RAG
-implementation could evaluate PostgreSQL with `pgvector`.
 
 The `MEETBRAIN_DB_BACKEND` setting and storage protocol are extension points, but only
 SQLite is implemented. Selecting another backend fails explicitly rather than
