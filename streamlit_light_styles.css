@@ -1,0 +1,176 @@
+[data-testid="stAppViewContainer"] {
+  background: #f7f7fb;
+  color: #191a27;
+}
+
+h1, h2, h3 {
+  color: #191a27;
+}
+
+p, label, [data-testid="stCaptionContainer"] {
+  color: #555766;
+}
+
+.meetbrain-header {
+  border-bottom-color: rgba(22, 23, 37, 0.1);
+  background: #f7f7fb;
+  box-shadow: 0 3px 14px rgba(34, 30, 73, 0.07);
+}
+
+.meetbrain-nav a,
+.meetbrain-sign-in {
+  color: #555665;
+}
+
+.meetbrain-nav a:hover,
+.meetbrain-sign-in:hover {
+  color: #171821;
+}
+
+.meetbrain-header .meetbrain-lockup,
+.meetbrain-footer .meetbrain-lockup {
+  color: #191a27;
+}
+
+.meetbrain-header .meetbrain-sign-in {
+  color: #555665;
+}
+
+.meetbrain-header .meetbrain-nav-cta,
+.meetbrain-header .meetbrain-mobile-cta {
+  color: #fff;
+}
+
+.meetbrain-header .meetbrain-nav-home,
+.meetbrain-header .meetbrain-mobile-home {
+  border-color: rgba(105, 88, 214, 0.24);
+  background: rgba(105, 88, 214, 0.06);
+  color: #5141b1;
+}
+
+.meetbrain-wordmark {
+  color: #191a27;
+}
+
+.meetbrain-header .meetbrain-theme-toggle,
+.meetbrain-menu-button {
+  border-color: rgba(22, 23, 37, 0.15);
+  color: #191a27;
+}
+
+.meetbrain-mobile-links {
+  border-color: rgba(22, 23, 37, 0.09);
+  background: #f7f7fb;
+}
+
+.meetbrain-mobile-links a {
+  border-bottom-color: rgba(22, 23, 37, 0.09);
+  color: #555665;
+}
+
+.meetbrain-mobile-links .meetbrain-mobile-cta {
+  border-bottom: 0;
+  background: #7567ed;
+  color: #fff;
+}
+
+.meetbrain-mobile-links .meetbrain-mobile-home {
+  border: 1px solid rgba(105, 88, 214, 0.24);
+  background: rgba(105, 88, 214, 0.06);
+  color: #5141b1;
+}
+
+[data-testid="stForm"],
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: rgba(22, 23, 37, 0.12);
+  background: #fff;
+}
+
+[data-testid="stTextInputRootElement"],
+[data-testid="stTextAreaRootElement"],
+[data-testid="stSelectbox"] [role="group"] {
+  border: 1px solid rgba(22, 23, 37, 0.16) !important;
+  border-radius: 0.55rem;
+  background: #fff !important;
+  color: #191a27 !important;
+}
+
+[data-testid="stTextInputField"],
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] [role="combobox"] {
+  color: #191a27 !important;
+  caret-color: #5141b1;
+}
+
+[data-testid="stTextInputField"]::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+  color: #777989 !important;
+}
+
+button[kind="secondary"] {
+  border-color: rgba(22, 23, 37, 0.16);
+  background: #fff;
+  color: #30313f;
+}
+
+button[kind="secondary"]:hover {
+  border-color: rgba(105, 88, 214, 0.42);
+  background: #f8f7ff;
+  color: #292a38;
+}
+
+[data-baseweb="tab-list"] {
+  border-bottom-color: rgba(22, 23, 37, 0.12);
+}
+
+button[data-baseweb="tab"] {
+  color: #5e6070;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+  color: #5141b1;
+}
+
+[data-testid="stExpander"] {
+  border-color: rgba(22, 23, 37, 0.12);
+  background: #fff;
+}
+
+[data-testid="stExpander"] details[open] > summary {
+  background-color: rgba(117, 103, 237, 0.12) !important;
+  color: #5141b1 !important;
+}
+
+[data-testid="stExpander"] details[open] > summary p {
+  color: #5141b1 !important;
+}
+
+[data-testid="stJson"] .react-json-view {
+  background-color: #fff !important;
+  color: #191a27 !important;
+}
+
+[data-testid="stJson"] .react-json-view * {
+  color: #191a27 !important;
+}
+
+.meetbrain-footer {
+  border-top-color: rgba(22, 23, 37, 0.12);
+  background: #f7f7fb;
+}
+
+.meetbrain-footer-brand p,
+.meetbrain-footer-status,
+.meetbrain-footer-links a,
+.meetbrain-footer-links .meetbrain-footer-muted,
+.meetbrain-footer-bottom {
+  color: #5e6070;
+}
+
+.meetbrain-footer-links b {
+  color: #292a38;
+}
+
+.meetbrain-footer-bottom {
+  border-top-color: rgba(22, 23, 37, 0.12);
+}

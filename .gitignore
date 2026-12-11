@@ -1,0 +1,50 @@
+# Local environment files; keep example templates tracked.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Streamlit, Python, test, and build artifacts.
+.streamlit/secrets.toml
+secrets.toml
+*.secrets.toml
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+meetbrain_ai.egg-info/
+
+# Local databases and private meeting data.
+data/
+private/
+private_data/
+transcripts/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.transcript
+*.vtt
+*.srt
+
+# Frontend build dependencies and caches.
+web/node_modules/
+web/.next/
+web/.env.local
+web/.data/
+web/tsconfig.tsbuildinfo
+node_modules/
+
+# Private keys, certificates, and local secret stores.
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+.secrets/

@@ -1,0 +1,641 @@
+* {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(87, 71, 186, 0.14), transparent 38%),
+    #08090d;
+  color: #f0f0f5;
+}
+
+[data-testid="stHeader"],
+[data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+.stDeployButton {
+  display: none;
+}
+
+.block-container {
+  max-width: 1240px;
+  padding-top: 0;
+  padding-bottom: 4rem;
+}
+
+h1,
+h2,
+h3 {
+  color: #f0f0f5;
+  letter-spacing: -0.035em;
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 650;
+}
+
+h2,
+h3 {
+  font-weight: 600;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+p,
+label,
+[data-testid="stCaptionContainer"] {
+  color: #a3a4b0;
+}
+
+[data-testid="stElementContainer"]:has(.meetbrain-header) {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  margin-top: -16px;
+}
+
+.meetbrain-header {
+  position: relative;
+  width: 100vw;
+  height: 70px;
+  margin-left: calc(50% - 50vw);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #08090d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.meetbrain-topbar {
+  width: min(1180px, calc(100% - 48px));
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 35px;
+}
+
+.meetbrain-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  color: #f0f0f5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.meetbrain-header a,
+.meetbrain-footer a {
+  text-decoration: none;
+}
+
+.meetbrain-header .meetbrain-lockup,
+.meetbrain-footer .meetbrain-lockup {
+  color: #f0f0f5;
+}
+
+.meetbrain-logo {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid rgba(152, 137, 255, 0.26);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(131, 120, 255, 0.2), rgba(138, 96, 255, 0.05));
+  color: #b7adff;
+}
+
+.meetbrain-logo-symbol {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.meetbrain-wordmark {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.meetbrain-wordmark span {
+  color: #a899ff;
+  font-weight: 500;
+}
+
+.meetbrain-nav,
+.meetbrain-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.meetbrain-nav {
+  margin-left: auto;
+  gap: clamp(18px, 2.3vw, 32px);
+}
+
+.meetbrain-nav a,
+.meetbrain-sign-in {
+  color: #a3a4b0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.meetbrain-nav a:hover,
+.meetbrain-sign-in:hover {
+  color: #fff;
+}
+
+.meetbrain-header .meetbrain-sign-in {
+  color: #a3a4b0;
+}
+
+.meetbrain-theme-toggle {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.meetbrain-header .meetbrain-theme-toggle {
+  color: #d4d3df;
+}
+
+.meetbrain-theme-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #a99cff;
+  box-shadow: 0 0 8px #8977ff;
+}
+
+.meetbrain-nav-cta,
+.meetbrain-mobile-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: #7567ed;
+  box-shadow: 0 4px 14px rgba(227, 177, 226, 0.926);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.meetbrain-header .meetbrain-nav-cta,
+.meetbrain-header .meetbrain-mobile-cta {
+  color: #fff;
+}
+
+.meetbrain-nav-cta:hover,
+.meetbrain-mobile-cta:hover {
+  transform: translateY(-1px);
+  background: #887bff;
+}
+
+.meetbrain-nav-home,
+.meetbrain-mobile-home {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid rgba(157, 143, 255, 0.23);
+  border-radius: 6px;
+  background: rgba(129, 112, 235, 0.08);
+  color: #c3b9ff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.meetbrain-nav-home:hover,
+.meetbrain-mobile-home:hover {
+  border-color: rgba(157, 143, 255, 0.45);
+  background: rgba(129, 112, 235, 0.15);
+}
+
+.meetbrain-header .meetbrain-nav-home,
+.meetbrain-header .meetbrain-mobile-home {
+  color: #c3b9ff;
+}
+
+.meetbrain-mobile-menu {
+  display: none;
+  position: static;
+}
+
+.meetbrain-menu-button {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #d4d3df;
+  cursor: pointer;
+  list-style: none;
+}
+
+.meetbrain-menu-button::-webkit-details-marker {
+  display: none;
+}
+
+.meetbrain-menu-close,
+.meetbrain-mobile-links {
+  display: none;
+}
+
+.meetbrain-mobile-menu[open] .meetbrain-menu-open {
+  display: none;
+}
+
+.meetbrain-mobile-menu[open] .meetbrain-menu-close {
+  display: block;
+}
+
+.meetbrain-footer {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: 3rem;
+  padding: 48px 0 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #08090d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.meetbrain-footer-container {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.meetbrain-footer-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 50px;
+  padding-bottom: 37px;
+}
+
+.meetbrain-footer-brand p {
+  margin: 14px 0;
+  color: #898a97;
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.meetbrain-footer-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #777885;
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.meetbrain-footer-status i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #65ce98;
+}
+
+.meetbrain-footer-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(100px, 1fr));
+  gap: 55px;
+}
+
+.meetbrain-footer-links>div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.meetbrain-footer-links b {
+  margin-bottom: 3px;
+  color: #c9c9d2;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.meetbrain-footer-links a,
+.meetbrain-footer-links span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #8b8c98;
+  font-size: 8px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.meetbrain-footer-links a:hover {
+  color: #c2b9ff;
+}
+
+.meetbrain-footer-links .meetbrain-footer-muted {
+  color: #656672;
+  font-size: 7px;
+}
+
+.meetbrain-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #6e6f7a;
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.meetbrain-footer-bottom>div {
+  display: flex;
+  gap: 17px;
+}
+
+[data-testid="stForm"],
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border-color: rgba(174, 163, 238, 0.14);
+  border-radius: 0.75rem;
+  background: rgba(16, 17, 23, 0.72);
+}
+
+[data-baseweb="input"]>div,
+[data-baseweb="textarea"]>div,
+[data-baseweb="select"]>div {
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 0.55rem;
+  background: #0e0f15;
+}
+
+[data-baseweb="input"] input,
+[data-baseweb="textarea"] textarea,
+[data-baseweb="select"] input {
+  color: #ecebf2;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #8378ff inset !important;
+  box-shadow: 0 0 0 1000px #8378ff inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #FFFFFF !important;
+}
+
+button[kind="primary"] {
+  border: 1px solid rgba(170, 154, 255, 0.25);
+  border-radius: 0.55rem;
+  background: linear-gradient(120deg, #796bee, #685bd3);
+  color: #fff;
+  font-weight: 600;
+}
+
+button[kind="primary"] p {
+  color: #fff;
+}
+
+button[kind="primary"]:hover {
+  border-color: rgba(190, 179, 255, 0.45);
+  background: linear-gradient(120deg, #897bfa, #7163df);
+}
+
+button[kind="secondary"] {
+  border-color: rgba(255, 255, 255, 0.13);
+  border-radius: 0.55rem;
+  background: rgba(255, 255, 255, 0.025);
+  color: #e2e1ed;
+}
+
+button[kind="secondary"] p {
+  color: inherit;
+}
+
+button[kind="secondary"]:hover {
+  border-color: rgba(177, 164, 255, 0.37);
+  color: #fff;
+}
+
+[data-baseweb="tab-list"] {
+  gap: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+button[data-baseweb="tab"] {
+  color: #9a9ba8;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+  color: #c3b9ff;
+}
+
+[data-testid="stExpander"] {
+  border-color: rgba(255, 255, 255, 0.09);
+  border-radius: 0.65rem;
+  background: rgba(16, 17, 23, 0.66);
+}
+
+[data-testid="stExpander"] details[open] > summary {
+  background-color: rgba(129, 112, 235, 0.18) !important;
+  color: #c3b9ff !important;
+}
+
+[data-testid="stExpander"] details[open] > summary p {
+  color: #c3b9ff !important;
+}
+
+[data-testid="stAlert"] {
+  border-radius: 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .block-container {
+    padding: 0 1rem 3rem;
+  }
+
+  .meetbrain-topbar {
+    width: calc(100% - 34px);
+  }
+
+  .meetbrain-footer-container {
+    width: min(100% - 36px, 560px);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 920px),
+(max-width: 760px) {
+  .meetbrain-topbar {
+    gap: 18px;
+  }
+
+  .meetbrain-nav {
+    position: absolute;
+    top: 69px;
+    right: 0;
+    left: 0;
+    display: none;
+  }
+
+  .meetbrain-actions {
+    gap: 13px;
+  }
+
+  .meetbrain-sign-in,
+  .meetbrain-nav-cta,
+  .meetbrain-nav-home {
+    display: none;
+  }
+
+  .meetbrain-mobile-menu {
+    display: block;
+  }
+
+  .meetbrain-mobile-links {
+    position: absolute;
+    z-index: 21;
+    top: 69px;
+    left: 0;
+    display: none;
+    width: 100vw;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 9px 22px 17px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 11, 16, 0.97);
+    backdrop-filter: blur(15px);
+  }
+
+  .meetbrain-mobile-menu[open] .meetbrain-mobile-links {
+    display: flex;
+  }
+
+  .meetbrain-mobile-links a {
+    padding: 12px 5px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    color: #a3a4b0;
+    font-size: 13px;
+    text-decoration: none;
+  }
+
+  .meetbrain-mobile-links .meetbrain-mobile-cta,
+  .meetbrain-mobile-links .meetbrain-mobile-home {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    margin-top: 10px;
+    padding: 11px;
+    border: 0;
+    border-radius: 6px;
+    background: #7567ed;
+    color: #fff;
+  }
+
+  .meetbrain-mobile-links .meetbrain-mobile-home {
+    border: 1px solid rgba(157, 143, 255, 0.27);
+    background: rgba(129, 112, 235, 0.1);
+    color: #c3b9ff;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 920px) {
+  .meetbrain-topbar {
+    width: calc(100% - 38px);
+  }
+
+  .meetbrain-actions {
+    gap: 13px;
+  }
+}
+
+@media (max-width: 760px) {
+  .meetbrain-header {
+    height: 62px;
+  }
+
+  .meetbrain-topbar {
+    width: calc(100% - 34px);
+  }
+
+  .meetbrain-actions {
+    gap: 12px;
+  }
+
+  .meetbrain-theme-toggle {
+    width: 23px;
+    height: 23px;
+  }
+
+  .meetbrain-mobile-links {
+    top: 61px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .meetbrain-footer-container {
+    width: min(100% - 36px, 560px);
+  }
+
+  .meetbrain-footer {
+    padding-top: 34px;
+  }
+
+  .meetbrain-footer-main {
+    flex-direction: column;
+    gap: 31px;
+  }
+
+  .meetbrain-footer-links {
+    gap: 20px;
+  }
+
+  .meetbrain-footer-bottom {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .meetbrain-footer-bottom>span:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .meetbrain-footer-container {
+    width: calc(100% - 30px);
+  }
+
+  .meetbrain-footer-links {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .meetbrain-footer-links a {
+    font-size: 7px;
+  }
+}
