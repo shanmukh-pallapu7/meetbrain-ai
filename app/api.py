@@ -223,6 +223,8 @@ async def create_meeting(
         ) from exc
     except WorkflowInputError as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except LLMProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=502,

@@ -59,16 +59,20 @@ def test_create_multiple_meetings_with_chunks(client):
 
 def test_create_meeting_uses_required_llm_report_fields(client, monkeypatch):
     from app.api import llm
+    from app.services.llm import LLMCompletion
 
-    prompts = []
+    requests = []
 
-    async def mock_chat(prompt, temperature):
-        prompts.append(prompt)
-        return (
-            '{"summary":"Review complete","key_decisions":[],"action_items":['
-            '{"task_description":"Send meeting notes","assigned_owner":"Asha",'
-            '"deadline":"Friday","dependencies":[],"supporting_evidence":"Asha will send notes by Friday."}'
-            '],"open_questions":[]}'
+    async def mock_chat(prompt, temperature, **kwargs):
+        requests.append((prompt, kwargs))
+        return LLMCompletion(
+            content=(
+                '{"summary":"Review complete","key_decisions":[],"action_items":['
+                '{"task_description":"Send meeting notes","assigned_owner":"Asha",'
+                '"deadline":"Friday","dependencies":[],"supporting_evidence":"Asha will send notes by Friday."}'
+                '],"open_questions":[]}'
+            ),
+            finish_reason="stop",
         )
 
     monkeypatch.setattr(settings, "llm_api_key", "test-key")
@@ -83,7 +87,10 @@ def test_create_meeting_uses_required_llm_report_fields(client, monkeypatch):
         response.json()["report"]["action_items"][0]["task_description"]
         == "Send meeting notes"
     )
-    assert '"task_description": string' in prompts[0]
+    request_options = requests[0][1]
+    assert request_options["response_format"]["type"] == "json_schema"
+    assert request_options["response_format"]["json_schema"]["strict"] is True
+    assert request_options["max_completion_tokens"] == settings.llm_max_completion_tokens
 
 
 def test_groq_rate_limit_returns_actionable_429_without_retry(client, monkeypatch):
@@ -92,7 +99,7 @@ def test_groq_rate_limit_returns_actionable_429_without_retry(client, monkeypatc
 
     calls = 0
 
-    async def rate_limited_chat(prompt, temperature):
+    async def rate_limited_chat(prompt, temperature, **kwargs):
         nonlocal calls
         calls += 1
         raise LLMRateLimitError("8")
@@ -108,6 +115,25 @@ def test_groq_rate_limit_returns_actionable_429_without_retry(client, monkeypatc
     assert "Groq rate limit or usage quota" in response.json()["detail"]
     assert response.headers["retry-after"] == "8"
     assert calls == 1
+
+
+def test_meeting_provider_failure_is_reported_without_fallback(client, monkeypatch):
+    from app.api import llm
+    from app.services.llm import LLMProviderError
+
+    async def failing_chat(prompt, temperature, **kwargs):
+        raise LLMProviderError("The LLM provider request failed.")
+
+    monkeypatch.setattr(settings, "llm_api_key", "test-key")
+    monkeypatch.setattr(llm, "_chat", failing_chat)
+
+    response = client.post(
+        "/api/v1/meetings",
+        json={"title": "Review", "transcript": "Meeting notes."},
+    )
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The LLM provider request failed."
 
 
 def test_query_abstains_when_evidence_is_missing(client):

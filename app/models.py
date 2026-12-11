@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from enum import Enum
 import re
 from typing import Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ActionStatus(str, Enum):
@@ -20,31 +20,60 @@ class MeetingIn(BaseModel):
     organization_id: str = Field(default="default")
 
 
-class ActionItem(BaseModel):
+class _StrictExtractionModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class ActionItemExtraction(_StrictExtractionModel):
+    task_description: str
+    assigned_owner: str | None
+    deadline: str | None
+    dependencies: list[str]
+    supporting_evidence: str
+
+
+class DecisionExtraction(_StrictExtractionModel):
+    decision_description: str
+    conditions: list[str]
+    supporting_evidence: str
+
+
+class OpenQuestionExtraction(_StrictExtractionModel):
+    question: str
+    supporting_evidence: str
+
+
+class MeetingReportExtraction(_StrictExtractionModel):
+    summary: str
+    key_decisions: list[DecisionExtraction]
+    action_items: list[ActionItemExtraction]
+    open_questions: list[OpenQuestionExtraction]
+
+
+class ActionItem(ActionItemExtraction):
+    model_config = ConfigDict(extra="ignore", strict=False)
+
     id: str
     meeting_id: str
-    task_description: str
     assigned_owner: Optional[str] = None
     deadline: Optional[str] = None
     status: ActionStatus = ActionStatus.OPEN
     dependencies: list[str] = Field(default_factory=list)
-    supporting_evidence: str
 
 
-class Decision(BaseModel):
+class Decision(DecisionExtraction):
+    model_config = ConfigDict(extra="ignore", strict=False)
+
     id: str
     meeting_id: str
-    decision_description: str
     conditions: list[str] = Field(default_factory=list)
-    supporting_evidence: str
     decision_timestamp: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
 
 
-class OpenQuestion(BaseModel):
-    question: str
-    supporting_evidence: str
+class OpenQuestion(OpenQuestionExtraction):
+    model_config = ConfigDict(extra="ignore", strict=False)
 
 
 class MeetingReport(BaseModel):

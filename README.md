@@ -73,11 +73,17 @@ An LLM key is optional. To enable provider-backed analysis, Q&A, and drafts, set
 MEETBRAIN_LLM_API_KEY = "your-provider-key"
 MEETBRAIN_LLM_BASE_URL = "https://api.groq.com/openai/v1"
 MEETBRAIN_LLM_MODEL = "openai/gpt-oss-120b"
+MEETBRAIN_LLM_MAX_COMPLETION_TOKENS = 4096
 ```
 
 Never commit a real key. Provider pricing and free-tier terms are controlled by the
 provider; the application limits requests but cannot guarantee that a provider key
 will incur zero charges.
+
+Configured Groq models that support strict structured outputs use JSON Schema
+generated from the Pydantic extraction models. Other models use JSON mode with the
+same generated schema and bounded corrective retries. Completion metadata is logged
+without transcripts, response bodies, or credentials.
 
 Default configurable limits:
 
@@ -85,6 +91,7 @@ Default configurable limits:
 | --- | ---: |
 | `MEETBRAIN_MAX_TRANSCRIPT_CHARS` | 50,000 |
 | `MEETBRAIN_MAX_QUERY_CHARS` | 2,000 |
+| `MEETBRAIN_LLM_MAX_COMPLETION_TOKENS` | 4,096 initial; up to 16,384 on truncation |
 | `MEETBRAIN_MAX_DAILY_MEETING_ANALYSES` | 5 per account |
 | `MEETBRAIN_MAX_DAILY_RAG_QUESTIONS` | 20 per account |
 | `MEETBRAIN_MAX_DAILY_LLM_CALLS` | 100 per deployment |

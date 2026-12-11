@@ -13,6 +13,7 @@ _SECRET_NAMES = (
     "MEETBRAIN_LLM_API_KEY",
     "MEETBRAIN_LLM_MODEL",
     "MEETBRAIN_LLM_BASE_URL",
+    "MEETBRAIN_LLM_MAX_COMPLETION_TOKENS",
     "MEETBRAIN_MAX_TRANSCRIPT_CHARS",
     "MEETBRAIN_MAX_QUERY_CHARS",
     "MEETBRAIN_MAX_DAILY_MEETING_ANALYSES",
@@ -410,6 +411,11 @@ with tabs[0]:
                     )
                 )
                 st.success(f"Meeting analyzed: {meeting.title}")
+                if not settings.llm_api_key:
+                    st.warning(
+                        "Deterministic fallback was used; configure an LLM API key "
+                        "for provider-backed extraction."
+                    )
                 st.json(meeting.report.model_dump(mode="json"))
             except (
                 LLMRateLimitError,

@@ -1,17 +1,43 @@
 import json
+import logging
 import re
+import uuid
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
+from pydantic import ValidationError
 
 from app.config import settings
 from app.models import (
     ActionItem,
     Decision,
     MeetingReport,
+    MeetingReportExtraction,
     OpenQuestion,
 )
-from app.services.storage import Storage, UsageLimitExceeded
+from app.services.storage import Storage
+
+logger = logging.getLogger(__name__)
+
+MAX_EXTRACTION_RETRIES = 2
+MAX_EXTRACTION_COMPLETION_TOKENS = 16_384
+GROQ_STRICT_JSON_MODELS = {
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "meta-models/muse-spark-open",
+}
+
+
+@dataclass(frozen=True)
+class LLMCompletion:
+    content: str
+    finish_reason: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
 
 
 class LLMRateLimitError(Exception):
@@ -24,41 +50,172 @@ class LLMProviderError(Exception):
     pass
 
 
-def _ids() -> tuple[str, str]:
-    import uuid
+class LLMStructuredOutputError(ValueError):
+    pass
 
-    return str(uuid.uuid4()), str(uuid.uuid4())
+
+class LLMJSONSyntaxError(LLMStructuredOutputError):
+    def __init__(self, message: str, line: int, column: int):
+        self.reason = message
+        self.line = line
+        self.column = column
+        self.correction = (
+            f"The previous response was invalid JSON at line {line}, column "
+            f"{column} ({message}). Regenerate the complete JSON object from "
+            "scratch; do not copy malformed text."
+        )
+        super().__init__(
+            f"Structured output contained invalid JSON at line {line}, "
+            f"column {column}."
+        )
+
+
+class LLMReportValidationError(LLMStructuredOutputError):
+    def __init__(self, issues: list[tuple[str, str]]):
+        self.issues = tuple(issues)
+        feedback = "; ".join(f"{path}: {kind}" for path, kind in issues)
+        self.correction = (
+            "The previous JSON did not match the required schema. Correct these "
+            f"field errors and regenerate the complete object: {feedback}."
+        )
+        super().__init__(
+            f"Structured output failed schema validation "
+            f"({len(issues)} issue(s))."
+        )
+
+
+class LLMTruncatedResponseError(LLMStructuredOutputError):
+    def __init__(self):
+        self.correction = (
+            "The previous response was truncated at the output-token limit. "
+            "Regenerate the complete report concisely and include every required "
+            "field and array."
+        )
+        super().__init__(
+            "The structured response was truncated at the configured output-token limit."
+        )
 
 
 class LLMService:
     async def extract_report(
         self, transcript: str, meeting_id: str, max_retries: int = 2
     ) -> MeetingReport:
-        if settings.llm_api_key:
-            prompt = (
-                "Extract structured meeting information. Return only valid JSON with this exact schema: "
-                '{"summary": string, "key_decisions": [{"decision_description": string, '
-                '"conditions": [string], "supporting_evidence": string}], '
-                '"action_items": [{"task_description": string, "assigned_owner": string or null, '
-                '"deadline": string or null, "dependencies": [string], "supporting_evidence": string}], '
-                '"open_questions": [{"question": string, "supporting_evidence": string}]}. '
-                "Include every listed field for each object; use null for unknown owner or deadline and empty arrays when needed. "
-                "Do not invent owners or deadlines. Preserve conditions and supporting evidence from the transcript.\n\n"
-                f"Transcript:\n{transcript[:18000]}"
+        if not settings.llm_api_key:
+            return self._fallback_report(transcript, meeting_id)
+
+        schema = MeetingReportExtraction.model_json_schema()
+        response_format = self._structured_response_format(schema)
+        system_prompt = (
+            "Extract only facts explicitly supported by the meeting transcript. "
+            "Do not infer or fabricate decisions, action items, owners, deadlines, "
+            "conditions, or open questions. Use null for an unstated owner or "
+            "deadline, empty arrays when no entries exist, and preserve concise "
+            "supporting evidence. Return only the required structured output."
+        )
+        if response_format["type"] == "json_object":
+            system_prompt += (
+                "\nThe JSON object must match this JSON Schema exactly:\n"
+                + json.dumps(schema, separators=(",", ":"))
             )
-            last_error = None
-            for _ in range(max_retries + 1):
-                try:
-                    data = await self._chat(prompt, temperature=0.1)
-                    return self._parse_report(data, meeting_id)
-                except (LLMRateLimitError, UsageLimitExceeded):
+
+        user_prompt = f"Meeting transcript:\n{transcript}"
+        retries = min(max(0, max_retries), MAX_EXTRACTION_RETRIES)
+        max_tokens = settings.llm_max_completion_tokens
+
+        for attempt in range(retries + 1):
+            completion = await self._chat(
+                user_prompt,
+                temperature=0,
+                system_prompt=system_prompt,
+                response_format=response_format,
+                max_completion_tokens=max_tokens,
+            )
+
+            if completion.finish_reason in {"length", "max_tokens"}:
+                error = LLMTruncatedResponseError()
+                can_retry = (
+                    attempt < retries
+                    and max_tokens < MAX_EXTRACTION_COMPLETION_TOKENS
+                )
+                logger.warning(
+                    "Structured extraction truncated model=%s attempt=%d/%d "
+                    "response_chars=%d finish_reason=%s completion_tokens=%s "
+                    "retrying=%s",
+                    settings.llm_model,
+                    attempt + 1,
+                    retries + 1,
+                    len(completion.content),
+                    completion.finish_reason,
+                    completion.completion_tokens,
+                    can_retry,
+                )
+                if not can_retry:
+                    raise error
+                max_tokens = min(
+                    max_tokens * 2, MAX_EXTRACTION_COMPLETION_TOKENS
+                )
+                system_prompt += f"\n{error.correction}"
+                continue
+
+            try:
+                return self._parse_report(completion.content, meeting_id)
+            except LLMJSONSyntaxError as exc:
+                can_retry = attempt < retries
+                logger.warning(
+                    "Structured extraction parse failed model=%s attempt=%d/%d "
+                    "category=json_syntax error=%s line=%d column=%d "
+                    "response_chars=%d finish_reason=%s completion_tokens=%s "
+                    "retrying=%s",
+                    settings.llm_model,
+                    attempt + 1,
+                    retries + 1,
+                    exc.reason,
+                    exc.line,
+                    exc.column,
+                    len(completion.content),
+                    completion.finish_reason,
+                    completion.completion_tokens,
+                    can_retry,
+                )
+                if not can_retry:
                     raise
-                except Exception as exc:
-                    last_error = exc
-            raise ValueError(
-                f"Structured extraction failed after retries: {last_error}"
-            )
-        return self._fallback_report(transcript, meeting_id)
+                system_prompt += f"\n{exc.correction}"
+            except LLMReportValidationError as exc:
+                can_retry = attempt < retries
+                logger.warning(
+                    "Structured extraction validation failed model=%s "
+                    "attempt=%d/%d category=schema_validation issue_count=%d "
+                    "issue_types=%s response_chars=%d finish_reason=%s "
+                    "completion_tokens=%s retrying=%s",
+                    settings.llm_model,
+                    attempt + 1,
+                    retries + 1,
+                    len(exc.issues),
+                    sorted({kind for _, kind in exc.issues}),
+                    len(completion.content),
+                    completion.finish_reason,
+                    completion.completion_tokens,
+                    can_retry,
+                )
+                if not can_retry:
+                    raise
+                system_prompt += f"\n{exc.correction}"
+
+        raise RuntimeError("Structured extraction ended without a result.")
+
+    @staticmethod
+    def _structured_response_format(schema: dict[str, Any]) -> dict[str, Any]:
+        host = urlparse(settings.llm_base_url).hostname
+        if host == "api.groq.com" and settings.llm_model in GROQ_STRICT_JSON_MODELS:
+            return {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "meeting_report_extraction",
+                    "strict": True,
+                    "schema": schema,
+                },
+            }
+        return {"type": "json_object"}
 
     async def answer_question(
         self, question: str, chunks: list[dict]
@@ -78,9 +235,12 @@ class LLMService:
                 "If the evidence is insufficient, say that the answer could not be found. "
                 f"Question: {question}\nEvidence:\n{evidence}"
             )
-            result = await self._chat(prompt, temperature=0.1)
+            completion = await self._chat(prompt, temperature=0.1)
+            if completion.finish_reason in {"length", "max_tokens"}:
+                raise LLMTruncatedResponseError()
+            result = completion.content
             found = "could not be found" not in result.lower()
-            tokens = max(1, len(result.split()))
+            tokens = completion.completion_tokens or max(1, len(result.split()))
             return result, found, tokens
         terms = set(re.findall(r"[a-z0-9]+", question.lower()))
         matched = [
@@ -137,10 +297,21 @@ class LLMService:
                 "Use only these facts and do not invent details.\n"
                 f"Decisions:\n{decisions}\nAction items:\n{actions}\nRecipient: {recipient or 'Team'}"
             )
-            body = await self._chat(prompt, temperature=0.2)
+            completion = await self._chat(prompt, temperature=0.2)
+            if completion.finish_reason in {"length", "max_tokens"}:
+                raise LLMTruncatedResponseError()
+            body = completion.content
         return {"subject": f"Follow-up: {meeting_title}", "body": body}
 
-    async def _chat(self, prompt: str, temperature: float) -> str:
+    async def _chat(
+        self,
+        prompt: str,
+        temperature: float,
+        *,
+        system_prompt: str | None = None,
+        response_format: dict[str, Any] | None = None,
+        max_completion_tokens: int | None = None,
+    ) -> LLMCompletion:
         Storage(settings.db_path).reserve_deployment_llm_call(
             settings.max_daily_llm_calls
         )
@@ -150,9 +321,19 @@ class LLMService:
         }
         payload = {
             "model": settings.llm_model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": (
+                [{"role": "system", "content": system_prompt}]
+                if system_prompt
+                else []
+            )
+            + [{"role": "user", "content": prompt}],
             "temperature": temperature,
+            "max_completion_tokens": (
+                max_completion_tokens or settings.llm_max_completion_tokens
+            ),
         }
+        if response_format is not None:
+            payload["response_format"] = response_format
         try:
             async with httpx.AsyncClient(timeout=60) as client:
                 response = await client.post(
@@ -163,7 +344,24 @@ class LLMService:
                 if response.status_code == 429:
                     raise LLMRateLimitError(response.headers.get("Retry-After"))
                 response.raise_for_status()
-                content = response.json()["choices"][0]["message"]["content"]
+                data = response.json()
+                if not isinstance(data, dict):
+                    raise ValueError("Invalid response shape")
+                choices = data.get("choices")
+                if not isinstance(choices, list) or not choices:
+                    raise ValueError("Missing completion choice")
+                choice = choices[0]
+                message = choice.get("message") if isinstance(choice, dict) else None
+                content = message.get("content") if isinstance(message, dict) else None
+                finish_reason = (
+                    choice.get("finish_reason")
+                    if isinstance(choice, dict)
+                    and isinstance(choice.get("finish_reason"), str)
+                    else None
+                )
+                usage = data.get("usage")
+                if not isinstance(usage, dict):
+                    usage = {}
         except LLMRateLimitError:
             raise
         except httpx.HTTPError as exc:
@@ -172,56 +370,101 @@ class LLMService:
             raise LLMProviderError(
                 "The LLM provider returned an invalid response."
             ) from exc
-        if not isinstance(content, str) or not content.strip():
+        if not isinstance(content, str):
+            if finish_reason in {"length", "max_tokens"}:
+                content = ""
+            else:
+                raise LLMProviderError(
+                    "The LLM provider returned an empty response."
+                )
+        if not content.strip() and finish_reason not in {"length", "max_tokens"}:
             raise LLMProviderError("The LLM provider returned an empty response.")
-        return content
+        completion = LLMCompletion(
+            content=content,
+            finish_reason=finish_reason,
+            prompt_tokens=self._token_count(usage.get("prompt_tokens")),
+            completion_tokens=self._token_count(usage.get("completion_tokens")),
+            total_tokens=self._token_count(usage.get("total_tokens")),
+        )
+        logger.info(
+            "LLM completion model=%s finish_reason=%s prompt_tokens=%s "
+            "completion_tokens=%s total_tokens=%s response_chars=%d",
+            settings.llm_model,
+            completion.finish_reason,
+            completion.prompt_tokens,
+            completion.completion_tokens,
+            completion.total_tokens,
+            len(completion.content),
+        )
+        return completion
+
+    @staticmethod
+    def _token_count(value: Any) -> int | None:
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     def _parse_report(self, text: str, meeting_id: str) -> MeetingReport:
-        match = re.search(r"\{.*\}", text, re.DOTALL)
-        if not match:
-            raise ValueError("LLM did not return JSON")
-        raw = json.loads(match.group(0))
-        action_items = []
-        for item in raw.get("action_items", []):
-            action_items.append(
-                ActionItem(
-                    id=str(__import__("uuid").uuid4()),
-                    meeting_id=meeting_id,
-                    task_description=item["task_description"],
-                    assigned_owner=item.get("assigned_owner") or None,
-                    deadline=item.get("deadline") or None,
-                    dependencies=item.get("dependencies", []),
-                    supporting_evidence=item.get("supporting_evidence", ""),
+        try:
+            raw = json.loads(self._unwrap_json_fence(text))
+        except json.JSONDecodeError as exc:
+            raise LLMJSONSyntaxError(exc.msg, exc.lineno, exc.colno) from None
+
+        try:
+            extracted = MeetingReportExtraction.model_validate(raw)
+        except ValidationError as exc:
+            issues = [
+                (
+                    ".".join(str(part) for part in error["loc"]) or "<root>",
+                    error["type"],
                 )
+                for error in exc.errors()
+            ]
+            raise LLMReportValidationError(issues) from None
+
+        action_items = [
+            ActionItem(
+                id=str(uuid.uuid4()),
+                meeting_id=meeting_id,
+                task_description=item.task_description,
+                assigned_owner=item.assigned_owner,
+                deadline=item.deadline,
+                dependencies=item.dependencies,
+                supporting_evidence=item.supporting_evidence,
             )
-        decisions = []
-        for item in raw.get("key_decisions", []):
-            decisions.append(
-                Decision(
-                    id=str(__import__("uuid").uuid4()),
-                    meeting_id=meeting_id,
-                    decision_description=item["decision_description"],
-                    conditions=item.get("conditions", []),
-                    supporting_evidence=item.get("supporting_evidence", ""),
-                )
+            for item in extracted.action_items
+        ]
+        decisions = [
+            Decision(
+                id=str(uuid.uuid4()),
+                meeting_id=meeting_id,
+                decision_description=item.decision_description,
+                conditions=item.conditions,
+                supporting_evidence=item.supporting_evidence,
             )
+            for item in extracted.key_decisions
+        ]
         questions = [
             OpenQuestion(
-                question=item["question"] if isinstance(item, dict) else str(item),
-                supporting_evidence=(
-                    item.get("supporting_evidence", "")
-                    if isinstance(item, dict)
-                    else ""
-                ),
+                question=item.question,
+                supporting_evidence=item.supporting_evidence,
             )
-            for item in raw.get("open_questions", [])
+            for item in extracted.open_questions
         ]
         return MeetingReport(
-            summary=raw["summary"],
+            summary=extracted.summary,
             key_decisions=decisions,
             action_items=action_items,
             open_questions=questions,
         )
+
+    @staticmethod
+    def _unwrap_json_fence(text: str) -> str:
+        stripped = text.strip()
+        match = re.fullmatch(
+            r"```(?:json)?[ \t]*\r?\n?(.*?)\r?\n?```",
+            stripped,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        return match.group(1).strip() if match else text
 
     def _fallback_report(self, transcript: str, meeting_id: str) -> MeetingReport:
         sentences = [
@@ -242,7 +485,7 @@ class LLMService:
             ):
                 decisions.append(
                     Decision(
-                        id=str(__import__("uuid").uuid4()),
+                        id=str(uuid.uuid4()),
                         meeting_id=meeting_id,
                         decision_description=sentence,
                         supporting_evidence=evidence,
@@ -267,7 +510,7 @@ class LLMService:
                     deadline = deadline_match.group(1).strip()
                 action_items.append(
                     ActionItem(
-                        id=str(__import__("uuid").uuid4()),
+                        id=str(uuid.uuid4()),
                         meeting_id=meeting_id,
                         task_description=sentence,
                         assigned_owner=owner,

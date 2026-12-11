@@ -41,6 +41,7 @@ def test_streamlit_signup_analysis_and_historical_qa_run_without_api(
     next(button for button in app.button if button.label == "Analyze meeting").click().run()
     assert not app.exception
     assert any("Meeting analyzed: Launch review" in item.value for item in app.success)
+    assert any("Deterministic fallback was used" in item.value for item in app.warning)
     assert [item.label for item in app.expander] == ["Launch review"]
 
     next(button for button in app.button if button.label == "Analyze meeting").click().run()

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
     llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_max_completion_tokens: int = Field(default=4_096, ge=256, le=16_384)
     auth_token: str = ""
     require_auth: bool = True
     max_transcript_chars: int = Field(default=50_000, ge=1)
