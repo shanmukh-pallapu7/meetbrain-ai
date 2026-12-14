@@ -100,7 +100,7 @@ async def answer_historical_question(
         context["organization_id"],
         question,
         meeting_ids,
-        limit=5,
+        limit=5 if settings.llm_api_key else 1,
     )
     answer, found, tokens = await llm.answer_question(question, results)
     citations = (

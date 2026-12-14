@@ -17,6 +17,7 @@ from app.models import (
     MeetingReportExtraction,
     OpenQuestion,
 )
+from app.services.rag import fallback_score, term_vector
 from app.services.storage import Storage
 
 logger = logging.getLogger(__name__)
@@ -220,47 +221,37 @@ class LLMService:
     async def answer_question(
         self, question: str, chunks: list[dict]
     ) -> tuple[str, bool, int]:
+        missing = ("No relevant information found in the meeting records", False, 0)
+        if not settings.llm_api_key:
+            query = term_vector(question)
+            best_score = 0.0
+            answer = ""
+            for chunk in chunks:
+                score = fallback_score(query, chunk["chunk_text"])
+                if score > best_score:
+                    best_score = score
+                    answer = chunk["chunk_text"]
+            if not answer:
+                return missing
+            return answer[:1500], True, len(answer.split())
+
         evidence = "\n\n".join(
             f"[{chunk['id']}] {chunk['chunk_text']}" for chunk in chunks[:8]
         )
         if not evidence:
-            return (
-                "The answer could not be found in the authorized meeting transcripts.",
-                False,
-                0,
-            )
-        if settings.llm_api_key:
-            prompt = (
-                "Answer only using the evidence below. Cite relevant chunk IDs in brackets. "
-                "If the evidence is insufficient, say that the answer could not be found. "
-                f"Question: {question}\nEvidence:\n{evidence}"
-            )
-            completion = await self._chat(prompt, temperature=0.1)
-            if completion.finish_reason in {"length", "max_tokens"}:
-                raise LLMTruncatedResponseError()
-            result = completion.content
-            found = "could not be found" not in result.lower()
-            tokens = completion.completion_tokens or max(1, len(result.split()))
-            return result, found, tokens
-        terms = set(re.findall(r"[a-z0-9]+", question.lower()))
-        matched = [
-            chunk
-            for chunk in chunks
-            if terms.intersection(
-                set(re.findall(r"[a-z0-9]+", chunk["chunk_text"].lower()))
-            )
-        ]
-        if not matched:
-            return (
-                "The answer could not be found in the authorized meeting transcripts.",
-                False,
-                0,
-            )
-        return (
-            matched[0]["chunk_text"][:1500],
-            True,
-            len(matched[0]["chunk_text"].split()),
+            return missing
+        prompt = (
+            "Answer only using the evidence below. Cite relevant chunk IDs in brackets. "
+            "If the evidence is insufficient, say that the answer could not be found. "
+            f"Question: {question}\nEvidence:\n{evidence}"
         )
+        completion = await self._chat(prompt, temperature=0.1)
+        if completion.finish_reason in {"length", "max_tokens"}:
+            raise LLMTruncatedResponseError()
+        result = completion.content
+        found = "could not be found" not in result.lower()
+        tokens = completion.completion_tokens or max(1, len(result.split()))
+        return result, found, tokens
 
     async def follow_up(
         self,

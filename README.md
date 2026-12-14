@@ -57,7 +57,10 @@ cp .env.example .env
 streamlit run streamlit_app.py
 ```
 
-To use the LLM, set `MEETBRAIN_LLM_API_KEY` in `.env` or in Streamlit Secrets. Never commit the key. Other settings and limits are listed in `.env.example`.
+Open the URL printed by Streamlit, normally `http://localhost:8501`. Signup, login,
+logout, demo sessions, and all meeting workflows run in the Streamlit process; no
+FastAPI or Docker service is needed. Without an LLM key, analysis and Q&A use the
+built-in deterministic fallback.
 
 Optional API:
 

@@ -144,7 +144,7 @@ def test_query_abstains_when_evidence_is_missing(client):
     assert response.status_code == 200
     result = response.json()
     assert result["found"] is False
-    assert "could not be found" in result["answer"].lower()
+    assert result["answer"] == "No relevant information found in the meeting records"
     assert result["citations"] == []
 
 

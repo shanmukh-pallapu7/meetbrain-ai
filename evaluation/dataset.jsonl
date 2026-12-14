@@ -1,3 +1,3 @@
 {"id":"rag-1","question":"What database was approved for the architecture migration?","expected_answer":"PostgreSQL","unanswerable":false}
 {"id":"rag-2","question":"Who owns the API migration?","expected_answer":"The assigned owner is specified in the transcript.","unanswerable":false}
-{"id":"rag-3","question":"What did the board decide about Mars colony funding?","expected_answer":"The answer could not be found.","unanswerable":true}
+{"id":"rag-3","question":"What did the board decide about Mars colony funding?","expected_answer":"No relevant information found in the meeting records","unanswerable":true}
