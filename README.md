@@ -13,7 +13,7 @@ Weeks after a meeting, it's hard to find what was decided, on what conditions, a
 ## Features
 
 - Structured reports: summary, decisions, action items, owners, deadlines and open questions
-- Questions across past meetings, answered with source excerpts
+- Questions across past meetings, answered with numbered citations and source excerpts
 - Searchable meeting library and action tracking
 - Follow-up drafts for review (nothing is sent)
 - Works without an API key through a rule-based fallback
@@ -36,7 +36,8 @@ flowchart LR
 ## Engineering highlights
 
 - **Validated output:** reports must pass Pydantic schemas, with bounded retries on invalid or truncated responses.
-- **Lightweight retrieval:** word-count cosine similarity (65%) and query-term overlap (35%), with no vector database or embedding model.
+- **Lightweight retrieval:** word-count cosine similarity plus query-term coverage, with no vector database or embedding model. With an LLM key the weighting is 65/35; the fallback reverses it to favor coverage.
+- **Fallback abstention:** without a key, stop words are ignored and nothing is returned below a relevance threshold (`MEETBRAIN_FALLBACK_MIN_RELEVANCE`, default 0.35).
 - **Data isolation:** meetings and retrieval are scoped to an organization ID taken from the session.
 - **Authentication:** salted scrypt password hashes and stored token digests.
 - **Cost controls:** per day, 5 analyses and 20 questions per account, and 100 LLM calls per deployment (defaults).
@@ -76,19 +77,19 @@ pip install -e ".[dev,api]"
 pytest -q
 ```
 
-The suite has 62 tests covering schema validation and retries, API authorization, usage limits, Streamlit flows and the fallback. Provider responses are simulated, so live Groq behavior is not covered.
+The suite has 83 tests covering schema validation and retries, API authorization, usage limits, Streamlit flows, citations and fallback retrieval. Provider responses are simulated, so live Groq behavior is not covered.
 
 ## Limitations
 
 - Retrieval matches words, not meaning, so paraphrased questions can miss.
-- Without an API key, Q&A returns matching transcript text, and may do so for unrelated questions that share common words.
+- Without an API key, Q&A returns the best-matching transcript passage rather than a composed answer. It can miss reworded questions or return a passage that doesn't settle the question.
 - Answer accuracy has not been measured. `evaluation/dataset.jsonl` is a small starter set.
 - SQLite on Streamlit Community Cloud is not durable: accounts, history and usage counters can reset.
 - Not intended for confidential or business-critical data.
 
 ## Roadmap
 
-- Stop-word filtering and a relevance threshold for retrieval
+- Better handling of reworded questions in the fallback
 - Embedding-based search
 - Scored evaluation on labeled transcripts
 
