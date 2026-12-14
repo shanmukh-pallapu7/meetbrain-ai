@@ -1,4 +1,6 @@
 import asyncio
+import re
+from html import escape
 
 import streamlit as st
 
@@ -19,8 +21,85 @@ _SUGGESTED_QUESTIONS = (
 )
 
 
+_UUID = r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"
+# Match bracketed provider citations and standalone UUIDs. Ordinary square-
+# bracketed transcript text stays literal unless it resembles a citation.
+_REFERENCE = re.compile(
+    rf"【(?P<wide>[^【】\n]*)】|\[(?P<square>[^\[\]\n]*)\]"
+    rf"|(?<![\w【\[-])(?P<bare>{_UUID})(?![\w】\]-])",
+    re.IGNORECASE,
+)
+
+
 def _set_question(value: str) -> None:
     st.session_state["ask-meetbrain-question"] = value
+
+
+def _citation_link(number: int) -> str:
+    return f'<a href="#meeting-source-{number}" target="_self">[{number}]</a>'
+
+
+def _format_citations(answer: str, citations: list[dict]) -> tuple[str, list[dict]]:
+    authorized = {
+        source["chunk_id"].lower(): source for source in citations
+        if re.fullmatch(_UUID, source.get("chunk_id") or "", re.IGNORECASE)
+    }
+    numbers = {}
+    parts = []
+    end = 0
+    for match in _REFERENCE.finditer(answer):
+        parts.append(escape(answer[end:match.start()]))
+        end = match.end()
+        marker = match.group(match.lastgroup).strip()
+        if match.lastgroup == "square" and not re.search(
+            rf"{_UUID}|[0-9a-f]{{6,}}-|^\d+$", marker, re.IGNORECASE
+        ):
+            parts.append(escape(match.group()))
+            continue
+        ids = re.split(r"\s*[,;]\s*", marker.lower())
+        for chunk_id in ids:
+            if chunk_id in authorized:
+                number = numbers.setdefault(chunk_id, len(numbers) + 1)
+                parts.append(_citation_link(number))
+            else:
+                parts.append("(unverified source)")
+    parts.append(escape(answer[end:]))
+    return "".join(parts), [authorized[chunk_id] for chunk_id in numbers]
+
+
+def _render_answer(result: dict) -> None:
+    if not result["found"]:
+        st.info(result["answer"])
+        return
+
+    citations = result.get("citations") or []
+    answer = result["answer"]
+    if settings.llm_api_key:
+        html, sources = _format_citations(answer, citations)
+    else:
+        # Keep user-authored bracketed text in a verbatim excerpt literal.
+        html, sources = escape(answer), []
+        if len(citations) == 1:
+            source = citations[0]
+            if (source.get("excerpt") and answer.startswith(source["excerpt"])
+                    and re.fullmatch(_UUID, source.get("chunk_id") or "", re.IGNORECASE)):
+                html += " " + _citation_link(1)
+                sources = [source]
+    st.html(f'<div style="white-space: pre-wrap">{html}</div>')
+    st.caption(
+        "Provider-generated answer from retrieved excerpts" if settings.llm_api_key
+        else "Local retrieval · verbatim transcript excerpt"
+    )
+    if not sources:
+        st.caption("No verified source citation.")
+        return
+    st.markdown("#### Sources")
+    for number, source in enumerate(sources, start=1):
+        title = escape(source.get("meeting_title") or "Meeting transcript")
+        st.html(f'<h5 id="meeting-source-{number}">[{number}] {title}</h5>')
+        st.text(source["excerpt"])
+        if source.get("similarity") is not None:
+            st.caption(f"Retrieval similarity {source['similarity']:.3f}")
 
 
 def render_ask(
@@ -100,17 +179,4 @@ def render_ask(
     st.markdown("### Answer")
     if st.session_state.get("last_rag_question"):
         st.caption("Asked: " + st.session_state["last_rag_question"])
-    if result_data["found"]:
-        st.text(result_data["answer"])
-        st.caption(
-            "Provider-generated answer from retrieved excerpts" if settings.llm_api_key
-            else "Local retrieval · verbatim transcript excerpt"
-        )
-    else:
-        st.info(result_data["answer"])
-    citations = result_data.get("citations", [])
-    if citations:
-        st.markdown("#### Sources")
-        for citation in citations:
-            with st.expander(citation["meeting_title"]):
-                st.text(citation["excerpt"])
+    _render_answer(result_data)
